@@ -102,7 +102,7 @@ jobs:
           echo "Signing version (semver): $VERSTR (ref ${GITHUB_REF_NAME})"
 
       - name: Pull build image
-        run: docker pull ghcr.io/openwaterhealth/stm32-build-env:latest
+        run: docker pull ghcr.io/openwaterhealth/stm32-build-env@sha256:ea7254a9878ae6d7a50773ccf5c835433d25abcf5ba3349bd662ae9f1d280ae5
 
       # Slot image: runs under the secure bootloader from the active slot
       # (linked at 0x08010400). This is the image that gets signed.
@@ -111,7 +111,7 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE":/workspace \
             -w /workspace \
-            ghcr.io/openwaterhealth/stm32-build-env:latest \
+            ghcr.io/openwaterhealth/stm32-build-env@sha256:ea7254a9878ae6d7a50773ccf5c835433d25abcf5ba3349bd662ae9f1d280ae5 \
             bash -lc "git config --global --add safe.directory /workspace && cmake --preset Release && cmake --build build/Release --config Release --target all -j 10"
 
       # Bare-metal image: standalone at 0x08000000, no bootloader (BARE_METAL=ON).
@@ -122,7 +122,7 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE":/workspace \
             -w /workspace \
-            ghcr.io/openwaterhealth/stm32-build-env:latest \
+            ghcr.io/openwaterhealth/stm32-build-env@sha256:ea7254a9878ae6d7a50773ccf5c835433d25abcf5ba3349bd662ae9f1d280ae5 \
             bash -lc "git config --global --add safe.directory /workspace && cmake --preset Release-BareMetal && cmake --build build/Release-BareMetal --config Release --target all -j 10"
 
       # Clinical image (FDA_MODE): compiled as a check only. clinical-build.yml
@@ -135,7 +135,7 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE":/workspace \
             -w /workspace \
-            ghcr.io/openwaterhealth/stm32-build-env:latest \
+            ghcr.io/openwaterhealth/stm32-build-env@sha256:ea7254a9878ae6d7a50773ccf5c835433d25abcf5ba3349bd662ae9f1d280ae5 \
             bash -lc "git config --global --add safe.directory /workspace && cmake --preset Release-FDA && cmake --build build/Release-FDA --config Release --target all -j 10"
 
       # ---------------------------
@@ -316,7 +316,7 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE":/workspace \
             -w /workspace \
-            ghcr.io/openwaterhealth/stm32-build-env:latest \
+            ghcr.io/openwaterhealth/stm32-build-env@sha256:ea7254a9878ae6d7a50773ccf5c835433d25abcf5ba3349bd662ae9f1d280ae5 \
             bash -lc "arm-none-eabi-objcopy -I binary -O ihex --change-addresses=0x08000000 _artifacts/openlifu-transmitter-fw-production.bin _artifacts/openlifu-transmitter-fw-production.hex"
           test -s _artifacts/openlifu-transmitter-fw-production.hex
 
@@ -329,7 +329,7 @@ jobs:
       - name: Generate SBOM
         run: |
           set -euo pipefail
-          IMG=ghcr.io/openwaterhealth/stm32-build-env:latest
+          IMG=ghcr.io/openwaterhealth/stm32-build-env@sha256:ea7254a9878ae6d7a50773ccf5c835433d25abcf5ba3349bd662ae9f1d280ae5
           IMG_REF="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMG")"
           TOOLCHAIN="$(docker run --rm "$IMG" arm-none-eabi-gcc --version | head -1)"
           NEWLIB="$(docker run --rm "$IMG" sh -c 'echo "#include <newlib.h>" | arm-none-eabi-gcc -E -dM -' \

@@ -67,7 +67,7 @@ env:
   SIGNER_SA: sa-lifu-transmitter-fw-signer@openwater-cloud.iam.gserviceaccount.com
   UPLOADER_SA: sa-bl-artifact-uploader@openwater-cloud.iam.gserviceaccount.com
   KMS_KEY: projects/openwater-cloud/locations/us-central1/keyRings/openlifu-firmware/cryptoKeys/lifu-transmitter-fw-signing/cryptoKeyVersions/1
-  BUILD_IMAGE: ghcr.io/openwaterhealth/stm32-build-env:latest
+  BUILD_IMAGE: ghcr.io/openwaterhealth/stm32-build-env@sha256:ea7254a9878ae6d7a50773ccf5c835433d25abcf5ba3349bd662ae9f1d280ae5
 
 jobs:
   clinical:

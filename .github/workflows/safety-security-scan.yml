@@ -74,7 +74,7 @@ jobs:
       - name: Generate SBOM
         run: |
           set -euo pipefail
-          IMG=ghcr.io/openwaterhealth/stm32-build-env:latest
+          IMG=ghcr.io/openwaterhealth/stm32-build-env@sha256:ea7254a9878ae6d7a50773ccf5c835433d25abcf5ba3349bd662ae9f1d280ae5
           docker pull -q "$IMG" > /dev/null
           IMG_REF="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMG")"
           TOOLCHAIN="$(docker run --rm "$IMG" arm-none-eabi-gcc --version | head -1)"
