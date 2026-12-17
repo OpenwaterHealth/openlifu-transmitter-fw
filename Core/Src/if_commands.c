@@ -266,6 +266,10 @@ static uint16_t bl_version_get(void)
 static void process_i2c_read_buffer(UartPacket *uartResp, const UartPacket* cmd, uint8_t module_id);
 static void process_i2c_forward(UartPacket *uartResp, const UartPacket* cmd, uint8_t module_id);
 
+// The OW_CMD_GET_TEMP reply's value (presets_reported_temperature()); the
+// reply points at it after the handler returns.
+static float tx_temperature_reply;
+
 static void print_uart_packet(const UartPacket* packet) {
     printf("ID: 0x%04X\r\n", packet->id);
     printf("Packet Type: 0x%02X\r\n", packet->packet_type);
@@ -463,7 +467,8 @@ static void ONE_WIRE_ProcessCommand(UartPacket *uartResp, UartPacket *cmd)
 			uartResp->id = cmd->id;
 			uartResp->command = cmd->command;
 			uartResp->data_len = 4;
-			uartResp->data = (uint8_t *)&tx_temperature;
+			tx_temperature_reply = presets_reported_temperature();
+			uartResp->data = (uint8_t *)&tx_temperature_reply;
 			break;
 		case OW_CMD_GET_AMBIENT:
 			uartResp->id = cmd->id;
@@ -938,7 +943,8 @@ static void CONTROLLER_ProcessCommand(UartPacket *uartResp, UartPacket* cmd)
 				uartResp->id = cmd->id;
 				uartResp->command = cmd->command;
 				uartResp->data_len = TEMPERATURE_DATA_LENGTH;
-				uartResp->data = (uint8_t *)&tx_temperature;
+				tx_temperature_reply = presets_reported_temperature();
+				uartResp->data = (uint8_t *)&tx_temperature_reply;
 			}else{
 				process_i2c_forward(uartResp, cmd, module_id);
 			}

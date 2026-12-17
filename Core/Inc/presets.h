@@ -297,6 +297,17 @@ uint16_t presets_start_refusal(uint8_t code, char *buf, uint16_t size);
  */
 uint8_t presets_shutoff_check(void);
 
+/**
+ * @brief  This module's TX temperature for the OW_CMD_GET_TEMP reply:
+ *         tx_temperature while it is fresh, by the same test as
+ *         presets_start_check() and presets_shutoff_check(), else NaN. So a
+ *         thermistor that has never read, or has read nothing valid for
+ *         PRESET_TEMP_MAX_AGE_MS, reaches the host as no valid reading
+ *         (SR-012 item 10), not as 0.0 or its last value (#24).
+ *         tx_temperature itself is unchanged.
+ */
+float presets_reported_temperature(void);
+
 #ifdef PRESET_STORE
 
 /** Slots that hold nothing. */

@@ -8,6 +8,7 @@
 #include "trigger.h"
 #include "tx7332.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -535,6 +536,11 @@ uint8_t presets_start_check(void)
 uint8_t presets_shutoff_check(void)
 {
 	return thermal_limits_shutoff_check(temperature_fresh(), tx_temperature);
+}
+
+float presets_reported_temperature(void)
+{
+	return temperature_fresh() ? tx_temperature : NAN;
 }
 
 // value / 10^decimals as "-1.5" (decimals 1) or "-1.52" (decimals 2): the
