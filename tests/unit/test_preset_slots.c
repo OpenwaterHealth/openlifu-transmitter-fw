@@ -19,6 +19,7 @@
 #include "expected.h"
 #include "presets/fda_preset.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -66,7 +67,8 @@ bool trigger_set_config(uint32_t frequency_hz, uint32_t pulse_width_us, uint32_t
 	(void)train_count; (void)mode;
 	return true;
 }
-uint32_t HAL_GetTick(void) { return 0U; }
+static uint32_t tick;
+uint32_t HAL_GetTick(void) { return tick; }
 
 // Flash: the whole 256 KB, erased.
 static uint8_t flash[0x40000];
@@ -219,6 +221,36 @@ static void check_store(void)
 }
 #endif
 
+// GET_TEMP's value (#24): the reading while it is fresh, else NaN, by the
+// test that gates START and stops a run.
+static void check_reported_temperature(void)
+{
+	tx_temperature = 0.0f;
+	tx_temperature_valid = false;
+	tick = 5000U;
+	CHECK(isnan(presets_reported_temperature()), "no valid reading yet: NaN, not 0.0");
+
+	tx_temperature = 31.5f;
+	tx_temperature_tick = tick;
+	tx_temperature_valid = true;
+	CHECK(presets_reported_temperature() == 31.5f, "a reading just taken");
+	tick += PRESET_TEMP_MAX_AGE_MS;
+	CHECK(presets_reported_temperature() == 31.5f, "a reading at the age limit");
+	tick += 1U;
+	CHECK(isnan(presets_reported_temperature()), "a reading past the age limit: NaN");
+	CHECK(tx_temperature == 31.5f, "the stored reading is kept");
+
+	// The age survives the tick wrapping.
+	tx_temperature_tick = 0xFFFFFF00U;
+	tick = 0x00000100U;
+	CHECK(presets_reported_temperature() == 31.5f, "fresh across the wrap");
+
+	tick = 0U;
+	tx_temperature = 0.0f;
+	tx_temperature_tick = 0U;
+	tx_temperature_valid = false;
+}
+
 int main(void)
 {
 	static uint8_t image[PRESET_SLOT_SIZE];
@@ -257,6 +289,7 @@ int main(void)
 #ifdef PRESET_STORE
 	check_store();
 #endif
+	check_reported_temperature();
 
 	printf("%s: preset slots, %d failure(s)\n",
 #if defined(FDA_MODE)
