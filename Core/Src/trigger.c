@@ -584,6 +584,18 @@ static void arm_trigger_timers(void)
     HAL_TIM_PWM_Start(&TRIGGER_TIMER, TIM_CHANNEL_2);
 }
 
+// Stops the one-shot, LORES and HIRES, which also hands each back to the HAL
+// as READY, and holds the trigger line low so it can't float and
+// self-retrigger the TX7332.
+static void halt_trigger_timers(void)
+{
+    HAL_TIM_PWM_Stop(&TRIGGER_TIMER, TIM_CHANNEL_2);
+    HAL_TIM_Base_Stop_IT(&LORES_TIMER);
+    HAL_TIM_Base_Stop_IT(&HIRES_TIMER);
+    cancel_profile_action();
+    trigger_pin_park_low();
+}
+
 uint8_t start_trigger_pulse(void) {
     if (_timerDataConfig.TriggerStatus != TRIGGER_STATUS_READY) return _timerDataConfig.TriggerStatus;
 
@@ -617,9 +629,14 @@ uint8_t start_trigger_pulse(void) {
     _trainCount = 0;
     arm_trigger_timers();
 
-    HAL_TIM_Base_Start_IT(&LORES_TIMER);
-    if(_timerDataConfig.TriggerPulseTrainInterval>0) {
-        HAL_TIM_Base_Start_IT(&HIRES_TIMER);
+    // The HAL refuses to start a timer it still holds BUSY. Never report
+    // RUNNING over a timer that did not start (#90).
+    if (HAL_TIM_Base_Start_IT(&LORES_TIMER) != HAL_OK ||
+        (_timerDataConfig.TriggerPulseTrainInterval > 0 &&
+         HAL_TIM_Base_Start_IT(&HIRES_TIMER) != HAL_OK)) {
+        halt_trigger_timers();
+        _timerDataConfig.TriggerStatus = TRIGGER_STATUS_ERROR;
+        return TRIGGER_STATUS_ERROR;
     }
     _run_start_tick = HAL_GetTick();
     _timerDataConfig.TriggerStatus = TRIGGER_STATUS_RUNNING;
@@ -644,12 +661,7 @@ uint8_t stop_trigger_pulse(void) {
 	}
 	if(_timerDataConfig.TriggerStatus != TRIGGER_STATUS_RUNNING) return _timerDataConfig.TriggerStatus;
 
-    HAL_TIM_PWM_Stop(&TRIGGER_TIMER, TIM_CHANNEL_2);
-    HAL_TIM_Base_Stop_IT(&LORES_TIMER);
-    HAL_TIM_Base_Stop_IT(&HIRES_TIMER);
-    cancel_profile_action();
-    // Hold the trigger line low so it can't float and self-retrigger the TX7332.
-    trigger_pin_park_low();
+    halt_trigger_timers();
     _timerDataConfig.TriggerStatus = TRIGGER_STATUS_READY;
     return TRIGGER_STATUS_READY;
 }
@@ -814,16 +826,23 @@ bool resume_trigger_pulse(void)
 	// Before HIRES starts: its interrupt checks it.
 	_timerDataConfig.TriggerStatus = TRIGGER_STATUS_RUNNING;
 
+	bool started;
 	if (elapsed_us < interval) {
 		// HIRES runs out the rest of that period, then starts the next train.
 		__HAL_TIM_SET_COUNTER(&HIRES_TIMER, elapsed_us);
 		_resume_wait = true;
-		HAL_TIM_Base_Start_IT(&HIRES_TIMER);
+		started = HAL_TIM_Base_Start_IT(&HIRES_TIMER) == HAL_OK;
 	} else {
-		HAL_TIM_Base_Start_IT(&LORES_TIMER);
-		if (interval > 0U) {
-			HAL_TIM_Base_Start_IT(&HIRES_TIMER);
-		}
+		started = HAL_TIM_Base_Start_IT(&LORES_TIMER) == HAL_OK &&
+		          (interval == 0U || HAL_TIM_Base_Start_IT(&HIRES_TIMER) == HAL_OK);
+	}
+	if (!started) {
+		// As START (#90): a timer the HAL refused is not a running sequence.
+		// Still paused, with the timers handed back, so RESUME or STOP can follow.
+		halt_trigger_timers();
+		_resume_wait = false;
+		_timerDataConfig.TriggerStatus = TRIGGER_STATUS_PAUSED;
+		return false;
 	}
 	return true;
 }

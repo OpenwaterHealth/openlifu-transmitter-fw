@@ -544,6 +544,17 @@ int main(void)
     /* USER CODE BEGIN 3 */
     current_time = HAL_GetTick(); // Get current time
 
+    // The host is gone: stop before anything else, in the same context as
+    // START and RESUME, so neither can undo it. Taken here, not in the
+    // configured-master branch below: a cable pull suspends USB, and the
+    // suspend handler demotes the master and clears configured, so that
+    // branch would not run until after reconnection, and the trigger would
+    // run on until then (#90).
+    if (trigger_take_host_lost())
+    {
+      (void)stop_sequence();
+    }
+
     if (!get_configured())
     {
       // start listen
@@ -629,12 +640,6 @@ int main(void)
     {
       if (get_device_role() == ROLE_MASTER)
       {
-        // The host is gone: stop before the next command, in the same context
-        // as START and RESUME, so neither can undo it.
-        if (trigger_take_host_lost())
-        {
-          (void)stop_sequence();
-        }
         comms_host_check_received(); // check comms
       }
       else
